@@ -1,4 +1,4 @@
-import { FloatType, LinearFilter, RenderTarget, Vector2, NodeMaterial, RendererUtils, QuadMesh, Node, NodeUpdateType, warnOnce } from 'three/webgpu';
+import { FloatType, LinearFilter, RenderTarget, Vector2, NodeMaterial, RendererUtils, QuadMesh, Node, NodeUpdateType, HalfFloatType, RGBFormat, warnOnce } from 'three/webgpu';
 import { Fn, uv, uniform, convertToTexture, vec2, vec4, passTexture, premultiplyAlpha, unpremultiplyAlpha, context, texture } from 'three/tsl';
 
 const _quadMesh = /*@__PURE__*/ new QuadMesh();
@@ -187,10 +187,7 @@ class GaussianBlurNode extends Node {
 
 		this.setSize( map.image.width, map.image.height );
 
-		const textureType = map.type;
-
-		this._horizontalRT.texture.type = textureType;
-		this._verticalRT.texture.type = textureType;
+		this._updateTextureType();
 
 		// horizontal
 
@@ -232,6 +229,24 @@ class GaussianBlurNode extends Node {
 	 * @return {PassTextureNode}
 	 */
 	setup( builder ) {
+
+		const properties = builder.getNodeProperties( this );
+		properties.textureNode = this.textureNode;
+
+		return this._textureNode;
+
+	}
+
+	/**
+	 * Sets up the internal materials of the effect.
+	 *
+	 * @param {NodeBuilder} builder - The current node builder.
+	 */
+	setupPipeline( builder ) {
+
+		this._updateTextureType();
+
+		//
 
 		const uvNode = uv();
 		const directionNode = vec2( this.directionNode || 1 );
@@ -296,16 +311,6 @@ class GaussianBlurNode extends Node {
 		this._vMaterial.name = 'Gaussian_blur_vertical';
 		this._vMaterial.needsUpdate = true;
 
-		//
-
-		const properties = builder.getNodeProperties( this );
-		properties.hTextureNode = hTextureNode;
-		properties.vTextureNode = vTextureNode;
-
-		//
-
-		return this._textureNode;
-
 	}
 
 	/**
@@ -328,6 +333,21 @@ class GaussianBlurNode extends Node {
 		}
 
 		super.dispose();
+
+	}
+
+	/**
+	 * Updates the texture type of the internal render targets.
+	 *
+	 * @private
+	 */
+	_updateTextureType() {
+
+		const map = this.textureNode.value;
+		const textureType = ( map.format === RGBFormat ) ? HalfFloatType : map.type;
+
+		this._horizontalRT.texture.type = textureType;
+		this._verticalRT.texture.type = textureType;
 
 	}
 
